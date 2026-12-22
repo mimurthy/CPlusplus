@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <memory>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -314,4 +315,71 @@ TEST_F(SharedPtrTest, ConstructBaseFromDerivedRawPointer) {
     mine::shared_ptr<Base> b(new Derived);
     EXPECT_EQ(b.use_count(), 1u);
     EXPECT_EQ(Base::alive, 1);
+}
+
+// ---------------------------------------------------------------------------
+// make_shared
+// ---------------------------------------------------------------------------
+namespace {
+// Records which constructor ran, so we can verify perfect forwarding.
+struct Ctor {
+    enum Kind { None, Default, TwoInts, CopyStr, MoveStr, MoveOnly } kind = None;
+    std::string s;
+    int a = 0, b = 0;
+    Ctor() : kind(Default) {}
+    Ctor(int x, int y) : kind(TwoInts), a(x), b(y) {}
+    Ctor(const std::string& str) : kind(CopyStr), s(str) {}
+    Ctor(std::string&& str) : kind(MoveStr), s(std::move(str)) {}
+    Ctor(std::unique_ptr<int> p) : kind(MoveOnly), a(*p) {}
+};
+}  // namespace
+
+TEST_F(SharedPtrTest, MakeSharedNoArguments) {
+    auto p = mine::make_shared<Ctor>();
+    EXPECT_EQ(p->kind, Ctor::Default);
+    EXPECT_EQ(p.use_count(), 1u);
+}
+
+TEST_F(SharedPtrTest, MakeSharedOneArgument) {
+    auto p = mine::make_shared<int>(5);
+    EXPECT_EQ(*p, 5);
+    EXPECT_EQ(p.use_count(), 1u);
+}
+
+TEST_F(SharedPtrTest, MakeSharedMultipleArguments) {
+    auto p = mine::make_shared<Ctor>(3, 4);
+    EXPECT_EQ(p->kind, Ctor::TwoInts);
+    EXPECT_EQ(p->a, 3);
+    EXPECT_EQ(p->b, 4);
+}
+
+TEST_F(SharedPtrTest, MakeSharedForwardsLvalueAsLvalue) {
+    std::string s = "hello";
+    auto p = mine::make_shared<Ctor>(s);
+    EXPECT_EQ(p->kind, Ctor::CopyStr);
+    EXPECT_EQ(s, "hello");              // the original was not moved from
+}
+
+TEST_F(SharedPtrTest, MakeSharedForwardsRvalueAsRvalue) {
+    std::string s = "hello";
+    auto p = mine::make_shared<Ctor>(std::move(s));
+    EXPECT_EQ(p->kind, Ctor::MoveStr);
+    EXPECT_EQ(p->s, "hello");
+}
+
+TEST_F(SharedPtrTest, MakeSharedAcceptsMoveOnlyArguments) {
+    auto p = mine::make_shared<Ctor>(std::make_unique<int>(7));
+    EXPECT_EQ(p->kind, Ctor::MoveOnly);
+    EXPECT_EQ(p->a, 7);
+}
+
+TEST_F(SharedPtrTest, MakeSharedOwnsAndDeletesObject) {
+    {
+        auto p = mine::make_shared<Tracked>(11);
+        EXPECT_EQ(Tracked::alive, 1);
+        EXPECT_EQ(p->value, 11);
+        auto q = p;
+        EXPECT_EQ(p.use_count(), 2u);
+    }
+    EXPECT_EQ(Tracked::alive, 0);
 }

@@ -80,11 +80,11 @@ public:
     //shared_ptr& operator = (unique_ptr&& other) {}
     //shared_ptr& operator = (weak_ptr&& other) {}
         
-    const T* get() const{
+    T* get() const {
         return m_ptr;
     }
 
-    const T* operator -> () const {
+    T* operator -> () const {
         return get();
     }
 
@@ -128,5 +128,11 @@ private:
         m_cb = nullptr;
     }
 };
+
+template<typename T, typename... Args>
+shared_ptr<T> make_shared(Args&&... args) {
+    // This does 2 allocations, std::make_shared is efficient, it manages in one allocation (TODO)
+    return shared_ptr<T>(new T(std::forward<Args>(args)...));
+}
 
 }  // namespace mine

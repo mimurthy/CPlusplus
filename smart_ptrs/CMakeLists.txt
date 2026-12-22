@@ -27,3 +27,13 @@ endif()
 
 include(GoogleTest)
 gtest_discover_tests(shared_ptr_tests)
+
+# ---- unique_ptr tests ----
+add_executable(unique_ptr_tests tests/unique_ptr_test.cpp)
+target_include_directories(unique_ptr_tests PRIVATE include)
+target_link_libraries(unique_ptr_tests PRIVATE GTest::gtest_main)
+if(SANITIZE)
+  target_compile_options(unique_ptr_tests PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+  target_link_options(unique_ptr_tests PRIVATE -fsanitize=address,undefined)
+endif()
+gtest_discover_tests(unique_ptr_tests)
