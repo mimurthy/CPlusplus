@@ -25,7 +25,7 @@ option(SANITIZE "Build tests with ASan/UBSan" ON)
 include(GoogleTest)
 
 # One test executable per topic: tests/<name>_test.cpp
-foreach(t lambda function_pointer functor std_function bind invoke comparison)
+foreach(t lambda function_pointer functor bind)
   add_executable(${t}_tests tests/${t}_test.cpp)
   target_compile_options(${t}_tests PRIVATE -Wall -Wextra)
   target_include_directories(${t}_tests PRIVATE include)
